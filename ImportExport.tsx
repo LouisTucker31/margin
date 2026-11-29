@@ -5,7 +5,7 @@ import { CSV_TEMPLATE, buildExport, downloadText, parseImport, type ParsedRow } 
 import { CATEGORY_PALETTE, uid } from './defaults';
 import { fmtDate, isValidISO } from './dates';
 import { fmt } from './money';
-import { Field, Modal, Section } from './ui';
+import { Field, Group, Icon, Modal, Section } from './ui';
 
 const NEW = '__new__';
 
@@ -33,10 +33,22 @@ export function ImportExport() {
   };
 
   return (
-    <Section title="Import and export">
+    <>
       <Importer
-        exportButton={<button type="button" className="btn" onClick={openExport}>Export</button>}
-        templateButton={<button type="button" className="btn" onClick={() => downloadText('expenditure-template.csv', CSV_TEMPLATE)}>Template</button>}
+        exportButton={
+          <button type="button" className="row row-button row-action" onClick={openExport}>
+            <span className="row-icon"><Icon name="upload" size={17} /></span>
+            <span className="row-label">Export CSV</span>
+            <Icon name="right" size={17} />
+          </button>
+        }
+        templateButton={
+          <button type="button" className="row row-button row-action" onClick={() => downloadText('expenditure-template.csv', CSV_TEMPLATE)}>
+            <span className="row-icon icon-orange"><Icon name="file" size={17} /></span>
+            <span className="row-label">Download template</span>
+            <Icon name="right" size={17} />
+          </button>
+        }
       />
       {exporting && (
         <Modal
@@ -50,15 +62,24 @@ export function ImportExport() {
           }
         >
           <div className="form">
-            <Field label="From">{(id) => <input id={id} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
-            <Field label="To" error={rangeErr}>{(id) => <input id={id} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
+            <div className="group-body">
+              <label className="row">
+                <span className="row-label">From</span>
+                <input className="row-input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              </label>
+              <label className="row">
+                <span className="row-label">To</span>
+                <input className="row-input" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </div>
+            {rangeErr && <p className="field-error" role="alert">{rangeErr}</p>}
             <p className="muted small" aria-live="polite">
               {rangeErr ? '' : `${selected.length} purchase${selected.length === 1 ? '' : 's'} · ${fmt(selected.reduce((a, t) => a + t.amount, 0))}`}
             </p>
           </div>
         </Modal>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -155,18 +176,21 @@ function Importer({ exportButton, templateButton }: { exportButton: ReactNode; t
   };
 
   return (
-    <div className="importer">
-      <div className="file-pick btn-row">
+    <>
+      <Group header="Data" footer="CSV files use the columns Date, Amount and Category. They contain purchases only, not settings.">
         {exportButton}
-        <input ref={fileRef} id="csv-file" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />
-        <label htmlFor="csv-file" className="btn">Import</label>
+        <label htmlFor="csv-file" className="row row-button row-action">
+          <span className="row-icon icon-green"><Icon name="download" size={17} /></span>
+          <span className="row-label">Import CSV</span>
+          <Icon name="right" size={17} />
+        </label>
         {templateButton}
-      </div>
-      {fileName && <p className="muted small">Importing {fileName}</p>}
-      {fileError && <p className="field-error" role="alert">{fileError}</p>}
+        <input ref={fileRef} id="csv-file" className="sr-only" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />
+      </Group>
+      {fileError && <p className="field-error group-error" role="alert">{fileError}</p>}
 
       {rows && analysis && (
-        <div className="import-preview">
+        <Section title="Import preview" icon="download" aside={fileName} className="import-preview">
           <ul className="import-summary">
             <li><strong>{analysis.valid.length}</strong> valid row{analysis.valid.length === 1 ? '' : 's'}</li>
             <li className={analysis.invalid ? 'tone-bad' : ''}><strong>{analysis.invalid}</strong> invalid (skipped)</li>
@@ -259,8 +283,8 @@ function Importer({ exportButton, templateButton }: { exportButton: ReactNode; t
             </button>
             <button type="button" className="btn" onClick={reset}>Cancel</button>
           </div>
-        </div>
+        </Section>
       )}
-    </div>
+    </>
   );
 }

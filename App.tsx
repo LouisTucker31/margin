@@ -4,8 +4,6 @@ import { HomePage } from './HomePage';
 import { SpendingLogPage } from './SpendingLogPage';
 import { SettingsPage } from './SettingsPage';
 import { Icon } from './ui';
-import { fmtDateLong } from './dates';
-import iconUrl from './icon.svg';
 
 type Route = 'home' | 'log' | 'settings';
 const ROUTES: { id: Route; label: string; hash: string }[] = [
@@ -18,7 +16,7 @@ const routeFromHash = (): Route => (location.hash.startsWith('#/log') ? 'log' : 
 
 export function App() {
   const [route, setRoute] = useState<Route>(routeFromHash);
-  const { toasts, today, saveStatus } = useStore();
+  const { toasts, saveStatus } = useStore();
 
   useEffect(() => {
     const on = () => {
@@ -55,7 +53,7 @@ export function App() {
     <>
       {ROUTES.map((r) => (
         <a key={r.id} href={r.hash} className="nav-link" aria-current={route === r.id ? 'page' : undefined}>
-          <Icon name={r.id} size={20} />
+          <Icon name={r.id} size={22} stroke={route === r.id ? 2.2 : 1.8} />
           <span>{r.label}</span>
         </a>
       ))}
@@ -65,16 +63,6 @@ export function App() {
   return (
     <div className="app">
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            <img className="brand-mark" src={iconUrl} alt="" width={24} height={24} />
-            <span className="brand-name">{route === 'home' ? 'Margin' : ROUTES.find((r) => r.id === route)!.label}</span>
-          </div>
-          <nav className="nav-top" aria-label="Main">{nav}</nav>
-          <span className="today">{fmtDateLong(today)}</span>
-        </div>
-      </header>
       <main id="main" tabIndex={-1}>
         {route === 'home' && <HomePage />}
         {route === 'log' && <SpendingLogPage />}

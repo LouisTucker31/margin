@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { Transaction } from './types';
 import { useStore } from './store';
-import { Field, Modal } from './ui';
+import { Icon, Modal } from './ui';
 import { isValidISO } from './dates';
 import { parsePounds, penceToInput } from './money';
 
@@ -59,29 +59,42 @@ export function TransactionModal({ title, initialDate, initialAmount, existing, 
   return (
     <Modal title={title ?? (existing ? 'Edit purchase' : 'Log purchase')} onClose={onClose}>
       <form onSubmit={submit} noValidate className="form">
-        <Field label="Date" error={errors.date}>
-          {(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}
-        </Field>
-        <Field label="Amount" error={errors.amount}>
-          {(id) => (
-            <div className="money-input">
-              <span aria-hidden="true">£</span>
-              <input id={id} inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" required />
-            </div>
-          )}
-        </Field>
-        <Field label="Category" error={errors.category}>
-          {(id) => (
-            <select id={id} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required>
-              {options.length === 0 && <option value="">No categories – add one in Settings</option>}
-              {options.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}{c.archived ? ' (archived)' : ''}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <div className="amount-hero">
+          <span aria-hidden="true">£</span>
+          <input
+            aria-label="Amount in pounds"
+            inputMode="decimal"
+            autoComplete="off"
+            value={amount}
+            style={{ width: `${Math.max(4, amount.length) + 0.15}ch` }}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0.00"
+            aria-invalid={!!errors.amount}
+          />
+        </div>
+        <div className="group-body">
+          <label className="row">
+            <span className="row-label">Date</span>
+            <input className="row-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required aria-invalid={!!errors.date} />
+          </label>
+          <label className="row">
+            <span className="row-label">Category</span>
+            <span className="row-select">
+              <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required aria-invalid={!!errors.category}>
+                {options.length === 0 && <option value="">None – add one in Settings</option>}
+                {options.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}{c.archived ? ' (archived)' : ''}
+                  </option>
+                ))}
+              </select>
+              <Icon name="updown" size={15} />
+            </span>
+          </label>
+        </div>
+        {(errors.amount || errors.date || errors.category) && (
+          <p className="field-error" role="alert">{errors.amount ?? errors.date ?? errors.category}</p>
+        )}
         <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {existing ? 'Save changes' : 'Save purchase'}
         </button>

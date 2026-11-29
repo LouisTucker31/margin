@@ -42,9 +42,11 @@ export function MonthCalendar({ month }: { month: string }) {
                     onClick={() => setSelected(date)}
                     aria-label={`${fmtDateLong(date)}, ${STATE_LABEL[state]}${totals.noSpend ? `, ${fmt(totals.noSpend)} spent` : ''}${isToday ? ', today' : ''}`}
                   >
-                    <span className="cal-day">{parts(date).d}</span>
-                    {state === 'spend' && <span className="cal-amt">{totals.noSpend >= 1000 ? `£${Math.round(totals.noSpend / 100)}` : fmt(totals.noSpend)}</span>}
-                    {state === 'nospend' && <span className="cal-tick"><Icon name="check" size={14} /></span>}
+                    <span className="cal-num">{parts(date).d}</span>
+                    <span className="cal-sub">
+                      {state === 'spend' && (totals.noSpend >= 1000 ? `£${Math.round(totals.noSpend / 100)}` : fmt(totals.noSpend))}
+                      {state === 'nospend' && <Icon name="check" size={12} stroke={3} />}
+                    </span>
                   </button>
                 </div>
               );
@@ -53,9 +55,9 @@ export function MonthCalendar({ month }: { month: string }) {
         ))}
       </div>
       <ul className="cal-legend" aria-label="Calendar key">
-        <li><span className="key key-nospend" /> No-spend day</li>
-        <li><span className="key key-spend" /> Spending day</li>
-        <li><span className="key key-neutral" /> Not counted</li>
+        <li><span className="legend-dot dot-good" /> No-spend</li>
+        <li><span className="legend-dot dot-bad" /> Spending</li>
+        <li><span className="legend-dot dot-neutral" /> Not counted</li>
       </ul>
       {selected && <DayModal date={selected} onClose={() => setSelected(null)} />}
     </>

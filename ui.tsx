@@ -1,26 +1,83 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, Check, ChevronLeft, ChevronRight, House, Pencil, Plus, Settings2, Trash2, X, type LucideIcon } from 'lucide-react';
+import {
+  BarChart3, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Clock, Download, FileText, Hourglass, House, LineChart,
+  ListOrdered, Pencil, PiggyBank, Plus, RotateCcw, Settings2, Sparkles, Target, Trash2, Upload, Wallet, X, type LucideIcon,
+} from 'lucide-react';
 
-export function Section({ title, aside, children, id }: { title: string; aside?: ReactNode; children: ReactNode; id?: string }) {
+/** Widget-style card with a tinted title row, like Apple Health / Fitness summaries. */
+export function Section({ title, icon, aside, children, id, className }: { title: string; icon?: IconName; aside?: ReactNode; children: ReactNode; id?: string; className?: string }) {
+  const hid = useId();
   return (
-    <section className="section" aria-labelledby={id}>
-      <div className="section-head">
-        <h2 id={id}>{title}</h2>
-        {aside}
+    <section className={`card${className ? ` ${className}` : ''}`} aria-labelledby={id ?? hid}>
+      <div className="card-head">
+        <h2 id={id ?? hid} className="card-title">
+          {icon && <Icon name={icon} size={17} />}
+          {title}
+        </h2>
+        {aside && <div className="card-aside">{aside}</div>}
       </div>
       {children}
     </section>
   );
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'good' | 'bad' }) {
+/** Large iOS-style page title with a compact bar that appears once the title scrolls away. */
+export function PageHeader({ title, eyebrow, accessory }: { title: string; eyebrow?: string; accessory?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting), { rootMargin: '-60px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className={`stat${tone ? ` tone-${tone}` : ''}`}>
+    <>
+      <div className={`navbar${compact ? ' is-compact' : ''}`} aria-hidden={!compact}>
+        <span className="navbar-title">{title}</span>
+      </div>
+      <header className="large-title">
+        <div>
+          {eyebrow && <p className="lt-eyebrow">{eyebrow}</p>}
+          <h1 ref={ref}>{title}</h1>
+        </div>
+        {accessory && <div className="lt-accessory">{accessory}</div>}
+      </header>
+    </>
+  );
+}
+
+/** iOS inset grouped list. */
+export function Group({ header, footer, children }: { header?: string; footer?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="group">
+      {header && <h2 className="group-header">{header}</h2>}
+      <div className="group-body">{children}</div>
+      {footer && <div className="group-footer">{footer}</div>}
+    </section>
+  );
+}
+
+export function Tile({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'good' | 'bad' }) {
+  return (
+    <div className={`tile${tone ? ` tone-${tone}` : ''}`}>
+      <span className="tile-label">{label}</span>
+      <span className="tile-value">{value}</span>
+      {sub !== undefined && <span className="tile-sub">{sub || '\u00a0'}</span>}
+    </div>
+  );
+}
+
+/** Label/value list row used for read-only figures. */
+export function KV({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'good' | 'bad' }) {
+  return (
+    <div className="kv-row">
       <dt>{label}</dt>
-      <dd>
-        <span className="stat-value">{value}</span>
-        {sub && <span className="stat-sub">{sub}</span>}
+      <dd className={tone ? `tone-${tone}` : undefined}>
+        <span className="kv-value">{value}</span>
+        {sub && <span className="kv-sub">{sub}</span>}
       </dd>
     </div>
   );
@@ -92,9 +149,9 @@ export function Confirm({
   );
 }
 
-export function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string | number>({ value, options, onChange, label, full }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; full?: boolean }) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className={`segmented${full ? ' segmented-full' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
@@ -126,11 +183,28 @@ const ICONS: Record<string, LucideIcon> = {
   plus: Plus,
   edit: Pencil,
   trash: Trash2,
+  clock: Clock,
+  hourglass: Hourglass,
+  wallet: Wallet,
+  target: Target,
+  sparkles: Sparkles,
+  bars: BarChart3,
+  line: LineChart,
+  list: ListOrdered,
+  piggy: PiggyBank,
+  download: Download,
+  upload: Upload,
+  file: FileText,
+  updown: ChevronsUpDown,
+  down: ChevronDown,
+  reset: RotateCcw,
 };
 
-export function Icon({ name, size = 20 }: { name: keyof typeof ICONS; size?: number }) {
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 20, stroke = 1.9 }: { name: IconName; size?: number; stroke?: number }) {
   const C = ICONS[name];
-  return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
+  return <C size={size} strokeWidth={stroke} aria-hidden="true" />;
 }
 
 export function Swatch({ color }: { color: string }) {
