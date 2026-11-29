@@ -2,7 +2,8 @@
  * All statistics are derived from the stored records. Nothing here is persisted.
  */
 import type { AppData, Category, Settings, Transaction, WaitTier } from './types';
-import { addDays, addMonths, daysInMonth, isoDate, monthOf, monthsBetween, parts } from './dates';
+import { addDays, addMonths, daysInMonth, diffDays, fmtDayMonth, fmtMonth, isoDate, monthOf, monthsBetween, parts } from './dates';
+import { payPeriod } from './payday';
 
 export interface Model {
   data: AppData;
@@ -55,15 +56,20 @@ export function workingTime(pence: number, s: Settings): WorkingTime | null {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function fmtWorkingTime(wt: WorkingTime | null): string {
+/** One short value: working days to one decimal place, or hours/minutes when under a day. */
+export function fmtWorkingTime(wt: WorkingTime | null, s: Settings): string {
   if (!wt) return '—';
-  if (wt.totalMinutes === 0) return 'Less than 1 minute';
-  const out: string[] = [];
-  if (wt.days) out.push(plural(wt.days, 'working day'));
-  if (wt.hours) out.push(plural(wt.hours, 'hour'));
-  if (wt.minutes) out.push(plural(wt.minutes, 'minute'));
-  if (out.length === 3) return `${out[0]}, ${out[1]} and ${out[2]}`;
-  return out.join(wt.days ? ' and ' : ' ');
+  const perDay = Math.round(s.hoursPerDay * 60);
+  if (perDay > 0 && wt.totalMinutes >= perDay) {
+    const days = Math.round((wt.totalMinutes / perDay) * 10) / 10;
+    return `${days % 1 === 0 ? days.toFixed(0) : days.toFixed(1)} working day${days === 1 ? '' : 's'}`;
+  }
+  if (wt.totalMinutes >= 60) {
+    const h = Math.round((wt.totalMinutes / 60) * 10) / 10;
+    return `${h % 1 === 0 ? h.toFixed(0) : h.toFixed(1)} hour${h === 1 ? '' : 's'}`;
+  }
+  if (wt.totalMinutes === 0) return 'Under a minute';
+  return plural(wt.totalMinutes, 'minute');
 }
 
 /* ---------------- Game 2: waiting period ---------------- */
@@ -76,7 +82,7 @@ export function waitHours(pence: number, tiers: WaitTier[]): number {
 
 export function fmtWait(hours: number): string {
   if (hours <= 0) return 'No wait';
-  if (hours <= 48 || hours % 24 !== 0) return plural(hours, 'hour');
+  if (hours % 24 !== 0) return plural(hours, 'hour');
   return plural(hours / 24, 'day');
 }
 
@@ -220,20 +226,25 @@ export function monthSpend(m: Model, month: string, uptoDay?: number, filter?: (
   return total;
 }
 
-export function budgetStats(m: Model, month: string = m.currentMonth) {
-  const budget = budgetFor(m, month);
-  const dim = daysInMonth(month);
-  const isCurrent = month === m.currentMonth;
-  const isPast = month < m.currentMonth;
-  const day = parts(m.today).d;
-  const spent = monthSpend(m, month, undefined, (c) => countsForBudget(m, c));
-  const spentAll = monthSpend(m, month);
+/** Budget statistics for any date range (a calendar month or a pay period). */
+export function periodStats(m: Model, start: string, end: string, budget: number, label: string) {
+  const dim = diffDays(start, end) + 1;
+  const isCurrent = start <= m.today && m.today <= end;
+  const isPast = end < m.today;
+  let spent = 0, spentAll = 0;
+  for (const t of m.data.transactions) {
+    if (t.date < start || t.date > end) continue;
+    spentAll += t.amount;
+    if (countsForBudget(m, t.categoryId)) spent += t.amount;
+  }
   const remaining = budget - spent;
-  const elapsed = isPast ? dim : isCurrent ? day : 0;
-  const daysAfterToday = isCurrent ? dim - day : isPast ? 0 : dim;
+  const elapsed = isPast ? dim : isCurrent ? diffDays(start, m.today) + 1 : 0;
+  const daysAfterToday = isCurrent ? dim - elapsed : isPast ? 0 : dim;
   const expected = Math.round((budget * elapsed) / dim);
   return {
-    month,
+    label,
+    start,
+    end,
     budget,
     dim,
     isCurrent,
@@ -255,7 +266,20 @@ export function budgetStats(m: Model, month: string = m.currentMonth) {
     variance: expected - spent,
   };
 }
-export type BudgetStats = ReturnType<typeof budgetStats>;
+
+/** Calendar-month budget statistics (used by the Spending Log). */
+export function budgetStats(m: Model, month: string = m.currentMonth) {
+  return periodStats(m, `${month}-01`, `${month}-${String(daysInMonth(month)).padStart(2, '0')}`, budgetFor(m, month), fmtMonth(month));
+}
+
+/** The budget period shown on Home: the current pay period when a payday is set, otherwise the calendar month. */
+export function currentBudgetStats(m: Model) {
+  const period = payPeriod(m.today, m.data.settings.payday);
+  if (!period) return { ...budgetStats(m), payPeriod: false };
+  const label = `${fmtDayMonth(period.start)} – ${fmtDayMonth(period.end)}`;
+  return { ...periodStats(m, period.start, period.end, budgetFor(m, monthOf(period.start)), label), payPeriod: true };
+}
+export type BudgetStats = ReturnType<typeof periodStats>;
 
 /* ---------------- Comparisons ---------------- */
 

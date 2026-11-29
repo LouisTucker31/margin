@@ -1,3 +1,5 @@
+import type { PaydaySetting } from './payday';
+
 /** All monetary values are integer pence. All dates are local ISO strings (YYYY-MM-DD). Months are YYYY-MM. */
 
 export interface Transaction {
@@ -42,6 +44,7 @@ export interface Settings {
   budgetHistory: BudgetHistoryEntry[];
   waitTiers: WaitTier[];
   lastExportAt: string | null;
+  payday: PaydaySetting;
 }
 
 /** A period confirmed to contain complete expenditure records. `end` null = ongoing. */

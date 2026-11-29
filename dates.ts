@@ -96,3 +96,12 @@ export function fmtMonthName(month: string): string {
 export function fmtDateTime(d: Date): string {
   return `${DAYS[(d.getDay() + 6) % 7].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+export function fmtDayMonth(iso: string): string {
+  const { m, d } = parts(iso);
+  return `${d} ${MONTHS[m - 1].slice(0, 3)}`;
+}
+
+export function fmtDayShort(iso: string): string {
+  return `${DAYS[weekdayMon(iso)].slice(0, 3)} ${fmtDayMonth(iso)}`;
+}

@@ -1,5 +1,6 @@
 import type { Category, CoveragePeriod, Settings, WaitTier } from './types';
 import { monthOf } from './dates';
+import { DEFAULT_PAYDAY } from './payday';
 
 export const DEFAULT_WAIT_TIERS: WaitTier[] = [
   { minPence: 0, hours: 0 },
@@ -41,6 +42,7 @@ export function defaultSettings(today: string): Settings {
     budgetHistory: [{ from: monthOf(today), amount: DEFAULT_MONTHLY_INCOME }],
     waitTiers: DEFAULT_WAIT_TIERS.map((t) => ({ ...t })),
     lastExportAt: null,
+    payday: { ...DEFAULT_PAYDAY },
   };
 }
 

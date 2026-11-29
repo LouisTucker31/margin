@@ -4,6 +4,8 @@ import { useStore } from './store';
 import { parsePounds, penceToInput } from './money';
 import { Confirm, Field, Icon, Section } from './ui';
 import { ImportExport } from './ImportExport';
+import { PAYDAY_OPTIONS, nextPayday, ordinal, type PaydayKind, type PaydaySetting } from './payday';
+import { fmtDayShort } from './dates';
 
 export function SettingsPage() {
   return (
@@ -20,7 +22,7 @@ export function SettingsPage() {
 /* ---------- Reusable committed input ---------- */
 
 function CommitInput({
-  label, value, onCommit, validate, prefix, suffix, hint, inputMode = 'decimal',
+  label, value, onCommit, validate, prefix, suffix, hint, inputMode = 'decimal', format,
 }: {
   label: string;
   value: string;
@@ -30,6 +32,8 @@ function CommitInput({
   suffix?: string;
   hint?: string;
   inputMode?: 'decimal' | 'numeric';
+  /** Optional live formatter, e.g. adding thousands separators while typing. */
+  format?: (v: string) => string;
 }) {
   const [draft, setDraft] = useState(value);
   const [err, setErr] = useState<string | null>(null);
@@ -48,7 +52,7 @@ function CommitInput({
             id={id}
             inputMode={inputMode}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setDraft(format ? format(e.target.value) : e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             aria-invalid={!!err}
@@ -70,7 +74,14 @@ const money = (v: string) => (v.trim() === '' || parsePounds(v) !== null ? null 
 const toNum = (v: string) => (v.trim() === '' ? 0 : Number(v));
 const toPence = (v: string) => (v.trim() === '' ? 0 : parsePounds(v)!);
 const showNum = (n: number) => (n ? String(n) : '');
-const showPence = (p: number) => (p ? penceToInput(p) : '');
+/** Adds thousands separators as you type: 50000 → 50,000; keeps up to two decimal places. */
+const groupMoney = (v: string) => {
+  const clean = v.replace(/[^\d.]/g, '');
+  const dot = clean.indexOf('.');
+  const whole = (dot >= 0 ? clean.slice(0, dot) : clean).replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return dot >= 0 ? `${whole}.${clean.slice(dot + 1).replace(/\./g, '').slice(0, 2)}` : whole;
+};
+const showPence = (p: number) => (p ? groupMoney(p % 100 === 0 ? String(p / 100) : penceToInput(p)) : '');
 
 /* ---------- Income ---------- */
 
@@ -83,7 +94,7 @@ function IncomeSettings() {
   return (
     <Section title="Income">
       <div className="form-grid">
-        <CommitInput label="Annual salary" prefix="£" value={showPence(s.annualSalary)} validate={money} onCommit={(v) => save({ annualSalary: toPence(v) })} />
+        <CommitInput label="Annual salary" prefix="£" value={showPence(s.annualSalary)} validate={money} format={groupMoney} onCommit={(v) => save({ annualSalary: toPence(v) })} />
         <CommitInput label="Salary deduction" suffix="%" value={showNum(s.deductionPct)} validate={num(0, 99, 'Deduction')} onCommit={(v) => save({ deductionPct: toNum(v) })} />
         <CommitInput label="Working weeks per year" value={showNum(s.weeksPerYear)} validate={num(1, 53, 'Weeks')} onCommit={(v) => save({ weeksPerYear: toNum(v) })} />
         <CommitInput label="Working days per week" value={showNum(s.daysPerWeek)} validate={num(1, 7, 'Days')} onCommit={(v) => save({ daysPerWeek: toNum(v) })} />
@@ -96,7 +107,12 @@ function IncomeSettings() {
 /* ---------- Budget ---------- */
 
 function BudgetSettings() {
-  const { data, setIncome, notify } = useStore();
+  const { data, model, setIncome, updateSettings, notify } = useStore();
+  const payday = data.settings.payday;
+  const next = nextPayday(model.today, payday);
+  const savePayday = async (patch: Partial<PaydaySetting>) => {
+    if (await updateSettings({ payday: { ...payday, ...patch } })) notify('Payday saved');
+  };
   return (
     <Section title="Budget">
       <div className="form-grid">
@@ -105,9 +121,38 @@ function BudgetSettings() {
           prefix="£"
           value={showPence(data.settings.monthlyIncome)}
           validate={money}
+          format={groupMoney}
           hint="Used as your monthly budget."
           onCommit={async (v) => (await setIncome(toPence(v))) && notify('Disposable income saved')}
         />
+        <div className="field-stack">
+          <Field label="Payday">
+            {(id) => (
+              <select id={id} value={payday.kind} onChange={(e) => savePayday({ kind: e.target.value as PaydayKind })}>
+                <option value="none">Select…</option>
+                {PAYDAY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            )}
+          </Field>
+          {payday.kind === 'date' && (
+            <Field label="Day of the month">
+              {(id) => (
+                <select id={id} value={payday.day} onChange={(e) => savePayday({ day: Number(e.target.value) })}>
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>{ordinal(d)}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
+          <p className="field-hint">
+            {next
+              ? `Next payday: ${fmtDayShort(next)}. Your budget runs from each payday to the day before the next. Paydays on a weekend or bank holiday move to the working day before.`
+              : 'Without a payday, your budget runs by calendar month.'}
+          </p>
+        </div>
       </div>
     </Section>
   );

@@ -77,7 +77,7 @@ function Overview({ month }: { month: string }) {
         />
         <Stat label="Budget used" value={b.budgetSpentPct === null ? 'No budget' : pct(b.budgetSpentPct)} tone={b.budgetSpentPct !== null && b.budgetSpentPct > 100 ? 'bad' : undefined} />
         <Stat label="Average daily spend" value={b.avgDaily === null ? '—' : fmt(Math.round(b.avgDaily))} sub={b.isCurrent ? `over ${b.elapsed} day${b.elapsed === 1 ? '' : 's'} so far` : undefined} />
-        <Stat label="Working time" value={b.spentAll > 0 ? <span className="wt-value">{fmtWorkingTime(workingTime(b.spentAll, model.data.settings))}</span> : '—'} />
+        <Stat label="Working time" value={b.spentAll > 0 ? fmtWorkingTime(workingTime(b.spentAll, model.data.settings), model.data.settings) : '—'} />
         <Stat
           label={upto ? 'Vs same point last month' : `Vs ${fmtMonthName(prev)}`}
           value={future ? '—' : prevCmp === 0 && nowCmp === 0 ? '£0.00' : `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff))}`}

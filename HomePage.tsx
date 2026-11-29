@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from './store';
-import { budgetStats, fmtWait, fmtWorkingTime, noSpendStats, waitHours, workingTime, type BudgetStats } from './calc';
-import { homeInsight } from './insights';
-import { addMonths, fmtDateTime, fmtMonth, fmtMonthName } from './dates';
+import { currentBudgetStats, fmtWait, fmtWorkingTime, noSpendStats, waitHours, workingTime, type BudgetStats } from './calc';
+import { addMonths, fmtMonth, fmtMonthName } from './dates';
 import { fmt, parsePounds, pct } from './money';
 import { Section, Stat } from './ui';
 import { TransactionModal } from './TransactionModal';
@@ -16,8 +15,7 @@ export function HomePage() {
   const valid = pence !== null && pence > 0;
   const wt = valid ? workingTime(pence, settings) : null;
   const wait = valid ? waitHours(pence, settings.waitTiers) : null;
-  const waitUntil = wait ? new Date(Date.now() + wait * 3600_000) : null;
-  const insight = useMemo(() => homeInsight(model), [model]);
+  const budget = useMemo(() => currentBudgetStats(model), [model]);
 
   return (
     <div className="page">
@@ -41,14 +39,11 @@ export function HomePage() {
           <dl className="calc-results" id="calc-results" aria-live="polite">
             <div>
               <dt>Working time</dt>
-              <dd className={valid ? '' : 'muted'}>{valid ? fmtWorkingTime(wt) : '—'}</dd>
+              <dd className={valid ? '' : 'muted'}>{valid ? fmtWorkingTime(wt, settings) : '—'}</dd>
             </div>
             <div>
               <dt>Recommended wait</dt>
-              <dd className={valid ? '' : 'muted'}>
-                {wait === null ? '—' : fmtWait(wait)}
-                {waitUntil && <span className="dd-sub">Until {fmtDateTime(waitUntil)}</span>}
-              </dd>
+              <dd className={valid ? '' : 'muted'}>{wait === null ? '—' : fmtWait(wait)}</dd>
             </div>
           </dl>
           {valid && !wt && (
@@ -60,9 +55,7 @@ export function HomePage() {
         </div>
       </Section>
 
-      <p className="insight" role="status">{insight}</p>
-
-      <BudgetTracker b={budgetStats(model)} />
+      <BudgetTracker b={budget} payPeriod={budget.payPeriod} />
       <NoSpend />
 
       {logging && (
@@ -77,7 +70,7 @@ export function HomePage() {
   );
 }
 
-export function BudgetMeter({ b }: { b: BudgetStats }) {
+export function BudgetMeter({ b, periodWord = 'Month' }: { b: BudgetStats; periodWord?: string }) {
   const spentPct = b.budgetSpentPct;
   const fill = spentPct === null ? 100 : Math.min(100, spentPct);
   const ahead = b.variance >= 0 && !b.overspent;
@@ -89,33 +82,24 @@ export function BudgetMeter({ b }: { b: BudgetStats }) {
       </div>
       <div className="meter-legend">
         <span><span className="key key-fill" /> Budget spent {pct(spentPct)}</span>
-        <span><span className="key key-mark" /> Month elapsed {pct(b.monthElapsedPct)}</span>
+        <span><span className="key key-mark" /> {periodWord} elapsed {pct(b.monthElapsedPct)}</span>
       </div>
     </div>
   );
 }
 
 function budgetHeadline(b: BudgetStats): { text: string; tone: 'good' | 'bad' | null } {
-  if (b.budget <= 0) return { text: b.spent > 0 ? `${fmt(b.spent)} spent with no budget set` : 'No budget set for this month', tone: b.spent > 0 ? 'bad' : null };
+  if (b.budget <= 0) return { text: b.spent > 0 ? `${fmt(b.spent)} spent with no budget set` : 'No budget set yet', tone: b.spent > 0 ? 'bad' : null };
   if (b.overspent) return { text: `Overspent by ${fmt(-b.remaining)}`, tone: 'bad' };
   if (b.variance >= 0) return { text: `${fmt(b.variance)} below expected spending`, tone: 'good' };
   return { text: `${fmt(-b.variance)} above expected spending`, tone: 'bad' };
 }
 
-function BudgetTracker({ b }: { b: BudgetStats }) {
+function BudgetTracker({ b, payPeriod }: { b: BudgetStats; payPeriod: boolean }) {
   const head = budgetHeadline(b);
-  let allowance: { value: string; sub: string; tone?: 'good' | 'bad' };
-  if (b.overspent) allowance = { value: '£0.00', sub: 'Budget overspent – no allowance left', tone: 'bad' };
-  else if (b.remainingDaily === null) allowance = { value: fmt(b.remaining), sub: 'Last day of the month – available today' };
-  else
-    allowance = {
-      value: fmt(Math.round(b.remainingDaily)),
-      sub: `per day for the remaining ${b.daysAfterToday} day${b.daysAfterToday === 1 ? '' : 's'}`,
-      tone: b.remainingDaily >= b.originalDaily ? 'good' : 'bad',
-    };
-
+  const word = payPeriod ? 'Period' : 'Month';
   return (
-    <Section title={`Budget · ${fmtMonth(b.month)}`} id="budget">
+    <Section title={`Budget · ${b.label}`} id="budget">
       <p className={`headline ${head.tone ? `tone-${head.tone}` : ''}`}>
         {head.tone && <span className="status-dot" aria-hidden="true" />}
         {head.text}
@@ -124,29 +108,16 @@ function BudgetTracker({ b }: { b: BudgetStats }) {
         {b.budget > 0 && !b.overspent ? (b.variance >= 0 ? 'Ahead of target – ' : 'Behind target – ') : ''}
         expected spend by today is {fmt(b.expected)}.
       </p>
-      <BudgetMeter b={b} />
-      <dl className="stats">
-        <Stat label="Monthly budget" value={fmt(b.budget)} />
-        <Stat label="Spent today" value={fmt(b.spentToday)} />
-        <Stat label="Spent this month" value={fmt(b.spent)} />
+      <BudgetMeter b={b} periodWord={word} />
+      <dl className="stats stats-3">
+        <Stat label="Days remaining" value={b.daysAfterToday} />
+        <Stat label={`${word} elapsed`} value={pct(b.monthElapsedPct)} />
         <Stat
-          label={b.overspent ? 'Overspent by' : 'Remaining budget'}
-          value={fmt(Math.abs(b.remaining))}
-          tone={b.overspent ? 'bad' : undefined}
-        />
-        <Stat label="Original daily allowance" value={fmt(Math.round(b.originalDaily))} />
-        <Stat label="Remaining daily allowance" value={allowance.value} sub={allowance.sub} tone={allowance.tone} />
-        <Stat label="Average daily spend" value={b.avgDaily === null ? '—' : fmt(Math.round(b.avgDaily))} />
-        <Stat label="Days remaining" value={b.daysAfterToday} sub="after today" />
-        <Stat label="Month elapsed" value={pct(b.monthElapsedPct)} />
-        <Stat label="Budget spent" value={b.budgetSpentPct === null ? 'No budget' : pct(b.budgetSpentPct)} tone={b.budgetSpentPct !== null && b.budgetSpentPct > 100 ? 'bad' : undefined} />
-        <Stat
-          label={b.variance >= 0 ? 'Below expected' : 'Above expected'}
-          value={fmt(Math.abs(b.variance))}
-          tone={b.budget > 0 ? (b.variance >= 0 ? 'good' : 'bad') : undefined}
+          label="Budget spent"
+          value={b.budgetSpentPct === null ? '—' : pct(b.budgetSpentPct)}
+          tone={b.budgetSpentPct !== null && b.budgetSpentPct > 100 ? 'bad' : undefined}
         />
       </dl>
-      {b.excludedSpend > 0 && <p className="note">{fmt(b.excludedSpend)} in excluded categories is not counted against the budget.</p>}
     </Section>
   );
 }
@@ -157,19 +128,13 @@ function NoSpend() {
   const prevName = fmtMonthName(addMonths(model.currentMonth, -1));
   const t = s.thisMonth;
 
-  let pbLine: { value: string; sub?: string; tone?: 'good' | 'bad' };
-  if (!s.pb) pbLine = { value: '—', sub: 'Builds after your first tracked month' };
-  else if (t.noSpend > s.pb.noSpend) pbLine = { value: 'Beaten', sub: `New best: ${t.noSpend} days`, tone: 'good' };
-  else if (!s.achievable) pbLine = { value: 'Out of reach', sub: `Needs ${s.needed} more; ${s.possibleRemaining} day${s.possibleRemaining === 1 ? '' : 's'} left` };
-  else pbLine = { value: `${s.needed} more`, sub: `${s.possibleRemaining} possible day${s.possibleRemaining === 1 ? '' : 's'} left` };
-
   let cmp: { value: string; sub: string; tone?: 'good' | 'bad' };
-  if (s.samePoint.previous === null) cmp = { value: '—', sub: `No tracked days in ${prevName}` };
+  if (s.samePoint.previous === null) cmp = { value: '—', sub: `No data for ${prevName}` };
   else {
     const d = s.samePoint.current - s.samePoint.previous;
     cmp = {
       value: d === 0 ? 'Level' : `${d > 0 ? '+' : '−'}${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'}`,
-      sub: `${s.samePoint.previous} by day ${s.samePoint.days} of ${prevName}`,
+      sub: `${s.samePoint.previous} by ${s.samePoint.days} ${prevName.slice(0, 3)}`,
       tone: d > 0 ? 'good' : d < 0 ? 'bad' : undefined,
     };
   }
@@ -185,11 +150,14 @@ function NoSpend() {
           : 'Completed days will be counted from tomorrow.'}
       </p>
       <dl className="stats">
-        <Stat label={`Last month (${prevName})`} value={s.lastMonth.tracked > 0 ? s.lastMonth.noSpend : '—'} />
-        <Stat label="Personal best" value={s.pb ? s.pb.noSpend : '—'} sub={s.pb ? fmtMonth(s.pb.month) : undefined} />
-        <Stat label="To beat personal best" value={pbLine.value} sub={pbLine.sub} tone={pbLine.tone} />
+        <Stat label="Last month" value={s.lastMonth.tracked > 0 ? s.lastMonth.noSpend : '—'} sub={prevName} />
+        <Stat label="Personal best" value={s.pb ? s.pb.noSpend : '—'} sub={s.pb ? fmtMonth(s.pb.month) : 'No full month yet'} />
         <Stat label="Vs same point last month" value={cmp.value} sub={cmp.sub} tone={cmp.tone} />
-        <Stat label="Monthly average" value={s.average === null ? '—' : s.average.toFixed(1)} />
+        <Stat
+          label="Monthly average"
+          value={s.average === null ? '—' : s.average.toFixed(1)}
+          sub={s.average === null ? 'No full month yet' : `over ${s.history.filter((h) => h.month < model.currentMonth && h.tracked > 0).length} months`}
+        />
       </dl>
     </Section>
   );
