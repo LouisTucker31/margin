@@ -4,8 +4,7 @@ import { useStore } from './store';
 import { parsePounds, penceToInput } from './money';
 import { Confirm, Group, Icon, PageHeader } from './ui';
 import { ImportExport } from './ImportExport';
-import { PAYDAY_OPTIONS, nextPayday, ordinal, type PaydayKind, type PaydaySetting } from './payday';
-import { fmtDayShort } from './dates';
+import { PAYDAY_OPTIONS, ordinal, type PaydayKind, type PaydaySetting } from './payday';
 
 export function SettingsPage() {
   return (
@@ -98,7 +97,7 @@ function IncomeSettings() {
     if (await updateSettings(patch)) notify('Saved');
   };
   return (
-    <Group header="Income" footer="Used to show how long you would need to work to pay for a purchase.">
+    <Group header="Income">
       <InputRow label="Annual salary" prefix="£" value={showPence(s.annualSalary)} validate={money} format={groupMoney} onCommit={(v) => save({ annualSalary: toPence(v) })} />
       <InputRow label="Salary deduction" suffix="%" value={showNum(s.deductionPct)} validate={num(0, 99, 'Deduction')} onCommit={(v) => save({ deductionPct: toNum(v) })} />
       <InputRow label="Weeks per year" value={showNum(s.weeksPerYear)} validate={num(1, 53, 'Weeks')} onCommit={(v) => save({ weeksPerYear: toNum(v) })} />
@@ -111,21 +110,13 @@ function IncomeSettings() {
 /* ---------- Budget ---------- */
 
 function BudgetSettings() {
-  const { data, model, setIncome, updateSettings, notify } = useStore();
+  const { data, setIncome, updateSettings, notify } = useStore();
   const payday = data.settings.payday;
-  const next = nextPayday(model.today, payday);
   const savePayday = async (patch: Partial<PaydaySetting>) => {
     if (await updateSettings({ payday: { ...payday, ...patch } })) notify('Payday saved');
   };
   return (
-    <Group
-      header="Budget"
-      footer={
-        next
-          ? `Next payday: ${fmtDayShort(next)}. Your budget runs from each payday to the day before the next. Paydays on a weekend or bank holiday move to the working day before.`
-          : 'Your disposable income is your monthly budget. Without a payday, the budget runs by calendar month.'
-      }
-    >
+    <Group header="Budget">
       <InputRow
         label="Disposable income"
         prefix="£"
@@ -183,7 +174,7 @@ function CategorySettings() {
   };
 
   return (
-    <Group header="Spending categories" footer={active.length ? 'Tap a name to rename it. Renaming applies from this month onwards.' : 'Add a category to start logging purchases.'}>
+    <Group header="Spending categories">
       <div className="row row-add">
         <button type="button" className="add-dot" onClick={add} aria-label="Add category"><Icon name="plus" size={16} stroke={3} /></button>
         <input
@@ -256,7 +247,7 @@ function ResetApp() {
   const { resetAll, notify } = useStore();
   const [confirm, setConfirm] = useState(false);
   return (
-    <Group footer="Deletes all purchases, categories and settings on this device.">
+    <Group>
       <button type="button" className="row row-button row-destructive" onClick={() => setConfirm(true)}>Reset App</button>
       {confirm && (
         <Confirm

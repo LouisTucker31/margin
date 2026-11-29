@@ -177,7 +177,7 @@ function Importer({ exportButton, templateButton }: { exportButton: ReactNode; t
 
   return (
     <>
-      <Group header="Data" footer="CSV files use the columns Date, Amount and Category. They contain purchases only, not settings.">
+      <Group header="Data">
         {exportButton}
         <label htmlFor="csv-file" className="row row-button row-action">
           <span className="row-icon icon-green"><Icon name="download" size={17} /></span>

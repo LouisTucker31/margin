@@ -28,9 +28,6 @@ export function SpendingLogPage() {
             <input type="month" aria-label="Choose month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
           </div>
           <div className="cal-arrows">
-            {month !== model.currentMonth && (
-              <button type="button" className="today-btn" onClick={() => setMonth(model.currentMonth)}>Today</button>
-            )}
             <button type="button" className="round-btn" onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
               <Icon name="left" size={20} stroke={2.2} />
             </button>
@@ -71,7 +68,7 @@ function Overview({ month }: { month: string }) {
   return (
     <Section title="Overview" icon="list" aside={fmtMonth(month)}>
       <dl className="kv">
-        <KV label="Total expenditure" value={fmt(b.spentAll)} sub={b.excludedSpend > 0 ? `${fmt(b.excludedSpend)} excluded from budget` : undefined} />
+        <KV label="Total expenditure" value={fmt(b.spentAll)} />
         <KV label="Monthly budget" value={fmt(b.budget)} />
         <KV
           label={b.overspent ? 'Over budget' : b.isPast ? 'Unused budget' : 'Remaining budget'}
@@ -79,16 +76,19 @@ function Overview({ month }: { month: string }) {
           tone={b.overspent ? 'bad' : b.isPast && b.budget > 0 ? 'good' : undefined}
         />
         <KV label="Budget used" value={b.budgetSpentPct === null ? 'No budget' : pct(b.budgetSpentPct)} tone={b.budgetSpentPct !== null && b.budgetSpentPct > 100 ? 'bad' : undefined} />
-        <KV label="Average daily spend" value={b.avgDaily === null ? '—' : fmt(Math.round(b.avgDaily))} sub={b.isCurrent ? `over ${b.elapsed} day${b.elapsed === 1 ? '' : 's'} so far` : undefined} />
+        <KV label="Average daily spend" value={b.avgDaily === null ? '—' : fmt(Math.round(b.avgDaily))} />
         <KV label="Working time" value={b.spentAll > 0 ? fmtWorkingTime(workingTime(b.spentAll, model.data.settings), model.data.settings) : '—'} />
         <KV
-          label={upto ? 'Vs same point last month' : `Vs ${fmtMonthName(prev)}`}
-          value={future ? '—' : prevCmp === 0 && nowCmp === 0 ? '£0.00' : `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff))}`}
-          sub={!future && prevCmp > 0 ? `${diff > 0 ? 'up' : diff < 0 ? 'down' : 'level'} ${Math.abs(Math.round((diff / prevCmp) * 100))}%` : !future ? `Previous: ${fmt(prevCmp)}` : undefined}
+          label={upto ? 'Vs last month' : `Vs ${fmtMonthName(prev)}`}
+          value={
+            future ? '—'
+              : diff === 0 ? 'No change'
+              : `${diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}${prevCmp > 0 ? ` (${Math.abs(Math.round((diff / prevCmp) * 100))}%)` : ''}`
+          }
           tone={diff < 0 ? 'good' : diff > 0 ? 'bad' : undefined}
         />
         <KV label="Spending days" value={ns.spendDays} />
-        <KV label="No-spend days" value={ns.tracked > 0 ? ns.noSpend : '—'} sub={ns.tracked > 0 ? `of ${ns.tracked} tracked` : 'No tracked days'} />
+        <KV label="No-spend days" value={ns.tracked > 0 ? `${ns.noSpend} of ${ns.tracked}` : '—'} />
         <KV label={`No-spend days in ${fmtMonthName(prev)}`} value={prevNs.tracked > 0 ? prevNs.noSpend : '—'} />
       </dl>
     </Section>

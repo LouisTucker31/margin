@@ -81,7 +81,7 @@ export function TransactionModal({ title, initialDate, initialAmount, existing, 
             <span className="row-label">Category</span>
             <span className="row-select">
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} required aria-invalid={!!errors.category}>
-                {options.length === 0 && <option value="">None – add one in Settings</option>}
+                {options.length === 0 && <option value="">None yet</option>}
                 {options.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}{c.archived ? ' (archived)' : ''}

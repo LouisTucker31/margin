@@ -23,7 +23,7 @@ export function monthInsights(m: Model, month: string): string[] {
     out.push(
       rising.prevAmount === 0
         ? `${rising.category.name}: ${fmt(rising.cmpAmount)} spent, with nothing spent by ${period}.`
-        : `${rising.category.name} is up ${fmt(rising.diff)} (${Math.round(rising.diffPct!)}%) on ${period}.`,
+        : `${rising.category.name} is up ${fmt(rising.diff)}${rising.diffPct! <= 300 ? ` (${Math.round(rising.diffPct!)}%)` : ''} on ${period}.`,
     );
   }
   if (falling) {

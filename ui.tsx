@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   BarChart3, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Clock, Download, FileText, Hourglass, House, LineChart,
@@ -22,30 +22,16 @@ export function Section({ title, icon, aside, children, id, className }: { title
   );
 }
 
-/** Large iOS-style page title with a compact bar that appears once the title scrolls away. */
+/** Large iOS-style page title that scrolls with the content. */
 export function PageHeader({ title, eyebrow, accessory }: { title: string; eyebrow?: string; accessory?: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting), { rootMargin: '-60px 0px 0px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
   return (
-    <>
-      <div className={`navbar${compact ? ' is-compact' : ''}`} aria-hidden={!compact}>
-        <span className="navbar-title">{title}</span>
+    <header className="large-title">
+      <div>
+        {eyebrow && <p className="lt-eyebrow">{eyebrow}</p>}
+        <h1>{title}</h1>
       </div>
-      <header className="large-title">
-        <div>
-          {eyebrow && <p className="lt-eyebrow">{eyebrow}</p>}
-          <h1 ref={ref}>{title}</h1>
-        </div>
-        {accessory && <div className="lt-accessory">{accessory}</div>}
-      </header>
-    </>
+      {accessory && <div className="lt-accessory">{accessory}</div>}
+    </header>
   );
 }
 
@@ -85,7 +71,27 @@ export function KV({ label, value, sub, tone }: { label: string; value: ReactNod
 
 export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const titleId = useId();
+
+  // Keep the pop-up centred in the visible area, so it rises above the on-screen keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = backdrop.current;
+    if (!vv || !el) return;
+    const fit = () => {
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.height = `${vv.height}px`;
+      el.classList.toggle('kb', window.innerHeight - vv.height > 120);
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+    };
+  }, []);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
@@ -114,7 +120,7 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
   }, [onClose]);
 
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" ref={backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>
