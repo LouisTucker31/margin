@@ -134,6 +134,12 @@ export const db = {
       cats.forEach((c) => s.categories.put(c));
       s.meta.put(coverage, 'coverage');
     }),
+  /** Atomic category change: updated categories and moved transactions are committed together. */
+  saveCategoryChange: (txns: Transaction[], cats: Category[]) =>
+    write(['transactions', 'categories'], (s) => {
+      txns.forEach((t) => s.transactions.put(t));
+      cats.forEach((c) => s.categories.put(c));
+    }),
   resetAll: async (): Promise<AppData> => {
     await write(['transactions', 'categories', 'meta'], (s) => {
       s.transactions.clear();

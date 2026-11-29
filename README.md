@@ -43,5 +43,6 @@ Service worker updates never touch IndexedDB. Database migrations in `db.ts` are
 ## Notes
 
 - The default monthly disposable income is £500. Change it in Settings → Budget.
-- Tracking starts on the day the app is first opened. Earlier days count as no-spend days only after you import a CSV and confirm the period it covers (or move the tracking start date in Settings → Data).
-- Changing the default budget applies from the current month onwards. Earlier months keep the budget that applied at the time.
+- Tracking starts on the day the app is first opened. Earlier days count as no-spend days only after you import a CSV and confirm the period it covers.
+- Changing the budget applies from the current month onwards. Earlier months keep the budget that applied at the time.
+- Renaming a category only affects the current month onwards; earlier months keep the old name. Deleting a category that has purchases keeps those purchases in your history.

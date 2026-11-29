@@ -116,7 +116,6 @@ function Breakdown({ month }: { month: string }) {
                   <Swatch color={r.category.color} />
                   <span className="bd-name">
                     {r.category.name}
-                    {r.category.archived && <span className="muted small"> (archived)</span>}
                   </span>
                   <span className="bd-amt">{fmt(r.amount)}</span>
                   <span className="bd-share">{r.amount > 0 ? pct(r.share) : ''}</span>

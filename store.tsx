@@ -3,7 +3,7 @@ import type { AppData, Category, CoveragePeriod, Settings, Transaction } from '.
 import { db, loadAll, requestPersistence } from './db';
 import { buildModel, type Model } from './calc';
 import { monthOf, todayISO } from './dates';
-import { defaultSettings, uid } from './defaults';
+import { CATEGORY_PALETTE, defaultSettings, uid } from './defaults';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 export interface Toast { id: number; text: string; kind: 'ok' | 'error' }
@@ -21,6 +21,9 @@ interface Store {
   deleteAllTransactions: () => Promise<boolean>;
   saveCategories: (cats: Category[]) => Promise<boolean>;
   deleteCategory: (id: string) => Promise<boolean>;
+  addCategory: (name: string) => Promise<boolean>;
+  renameCategory: (id: string, name: string) => Promise<boolean>;
+  removeCategory: (id: string) => Promise<boolean>;
   updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
   setDefaultBudget: (pence: number, matchesIncome: boolean) => Promise<boolean>;
   setIncome: (pence: number) => Promise<boolean>;
@@ -37,6 +40,15 @@ export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('Store not ready');
   return s;
+}
+
+/** First palette colour not used by an active category; generated hues once the palette runs out. */
+function nextColour(cats: Category[]): string {
+  const used = new Set(cats.filter((c) => !c.archived).map((c) => c.color.toLowerCase()));
+  const free = CATEGORY_PALETTE.find((c) => !used.has(c.toLowerCase()));
+  if (free) return free;
+  const hue = Math.round((cats.length * 137.508) % 360);
+  return `hsl(${hue} 55% 45%)`;
 }
 
 function upsertHistory(s: Settings, month: string, amount: number): Settings['budgetHistory'] {
@@ -131,6 +143,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return Promise.resolve(false);
         }
         return run(() => db.deleteCategory(id), (d) => ({ ...d, categories: d.categories.filter((c) => c.id !== id) }));
+      },
+      addCategory: (name) => {
+        const cats = dataRef.current!.categories;
+        const cat: Category = {
+          id: uid(), name, color: nextColour(cats), archived: false, excludeFromNoSpend: false, excludeFromBudget: false,
+          order: Math.min(0, ...cats.map((c) => c.order)) - 1, // new categories appear first
+        };
+        return run(() => db.putCategories([cat]), (d) => ({ ...d, categories: [cat, ...d.categories] }));
+      },
+      // Renaming only affects the current month onwards. If the category has purchases in earlier
+      // months, those stay under the old name: a new category takes over and the old one is retired.
+      renameCategory: (id, name) => {
+        const d0 = dataRef.current!;
+        const old = d0.categories.find((c) => c.id === id);
+        if (!old) return Promise.resolve(false);
+        const monthStart = `${monthOf(today)}-01`;
+        const hasPast = d0.transactions.some((t) => t.categoryId === id && t.date < monthStart);
+        if (!hasPast) {
+          const upd = { ...old, name };
+          return run(() => db.putCategories([upd]), (d) => ({ ...d, categories: d.categories.map((c) => (c.id === id ? upd : c)) }));
+        }
+        const fresh: Category = { ...old, id: uid(), name, color: nextColour(d0.categories.filter((c) => c.id !== id)) };
+        const retired: Category = { ...old, archived: true };
+        const moved = d0.transactions.filter((t) => t.categoryId === id && t.date >= monthStart).map((t) => ({ ...t, categoryId: fresh.id }));
+        const movedIds = new Map(moved.map((t) => [t.id, t]));
+        return run(
+          () => db.saveCategoryChange(moved, [retired, fresh]),
+          (d) => ({
+            ...d,
+            categories: d.categories.flatMap((c) => (c.id === id ? [fresh, retired] : [c])),
+            transactions: d.transactions.map((t) => movedIds.get(t.id) ?? t),
+          }),
+        );
+      },
+      // Unused categories are deleted. Categories with purchases are retired so their history is kept.
+      removeCategory: (id) => {
+        const d0 = dataRef.current!;
+        const old = d0.categories.find((c) => c.id === id);
+        if (!old) return Promise.resolve(false);
+        if (!d0.transactions.some((t) => t.categoryId === id))
+          return run(() => db.deleteCategory(id), (d) => ({ ...d, categories: d.categories.filter((c) => c.id !== id) }));
+        const retired = { ...old, archived: true };
+        return run(() => db.putCategories([retired]), (d) => ({ ...d, categories: d.categories.map((c) => (c.id === id ? retired : c)) }));
       },
       updateSettings: (patch) => {
         const next = { ...settings(), ...patch };

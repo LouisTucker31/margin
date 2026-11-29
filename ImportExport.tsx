@@ -1,57 +1,68 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Category, Transaction } from './types';
 import { useStore } from './store';
 import { CSV_TEMPLATE, buildExport, downloadText, parseImport, type ParsedRow } from './csv';
 import { CATEGORY_PALETTE, uid } from './defaults';
 import { fmtDate, isValidISO } from './dates';
 import { fmt } from './money';
-import { Field, Section } from './ui';
+import { Field, Modal, Section } from './ui';
 
 const NEW = '__new__';
 
 export function ImportExport() {
   const { data, model, updateSettings, notify } = useStore();
-  const [from, setFrom] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const earliest = data.transactions.reduce((m, t) => (t.date < m ? t.date : m), model.today);
+  const [from, setFrom] = useState(earliest);
   const [to, setTo] = useState(model.today);
+  const rangeErr = !isValidISO(from) || !isValidISO(to) ? 'Choose both dates.' : from > to ? 'The start date must be before the end date.' : null;
+  const selected = rangeErr ? [] : data.transactions.filter((t) => t.date >= from && t.date <= to);
 
-  const doExport = async (txns: Transaction[], label: string) => {
-    if (!txns.length) return notify('There is no expenditure to export for that selection.', 'error');
-    downloadText(`expenditure-${label}.csv`, buildExport(txns, model.catById));
-    await updateSettings({ lastExportAt: model.today });
-    notify(`Exported ${txns.length} purchase${txns.length === 1 ? '' : 's'}`);
+  const openExport = () => {
+    setFrom(earliest);
+    setTo(model.today);
+    setExporting(true);
   };
 
-  const rangeErr = from && to && from > to ? 'The start date must be before the end date.' : null;
+  const doExport = async () => {
+    if (!selected.length) return notify('There is no expenditure in that date range.', 'error');
+    downloadText(`expenditure-${from}-to-${to}.csv`, buildExport(selected, model.catById));
+    await updateSettings({ lastExportAt: model.today });
+    notify(`Exported ${selected.length} purchase${selected.length === 1 ? '' : 's'}`);
+    setExporting(false);
+  };
 
   return (
     <Section title="Import and export">
-      <div className="btn-row">
-        <button type="button" className="btn" onClick={() => downloadText('expenditure-template.csv', CSV_TEMPLATE)}>Download CSV template</button>
-        <button type="button" className="btn" onClick={() => doExport(data.transactions, `all-${model.today}`)}>Export all expenditure</button>
-      </div>
-
-      <h3 className="sub-head">Export a date range</h3>
-      <div className="inline-form">
-        <Field label="From">{(id) => <input id={id} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
-        <Field label="To" error={rangeErr}>{(id) => <input id={id} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
-        <button
-          type="button"
-          className="btn"
-          disabled={!from || !to || !!rangeErr}
-          onClick={() => doExport(data.transactions.filter((t) => t.date >= from && t.date <= to), `${from}-to-${to}`)}
+      <Importer
+        exportButton={<button type="button" className="btn" onClick={openExport}>Export</button>}
+        templateButton={<button type="button" className="btn" onClick={() => downloadText('expenditure-template.csv', CSV_TEMPLATE)}>Template</button>}
+      />
+      {exporting && (
+        <Modal
+          title="Export expenditure"
+          onClose={() => setExporting(false)}
+          footer={
+            <>
+              <button type="button" className="btn" onClick={() => setExporting(false)}>Cancel</button>
+              <button type="button" className="btn btn-primary" disabled={!!rangeErr || !selected.length} onClick={doExport}>Export CSV</button>
+            </>
+          }
         >
-          Export range
-        </button>
-      </div>
-
-      <h3 className="sub-head">Import CSV</h3>
-      <p className="note">Use the columns Date, Amount and Category. Dates can be YYYY-MM-DD or DD/MM/YYYY.</p>
-      <Importer />
+          <div className="form">
+            <Field label="From">{(id) => <input id={id} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
+            <Field label="To" error={rangeErr}>{(id) => <input id={id} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}</Field>
+            <p className="muted small" aria-live="polite">
+              {rangeErr ? '' : `${selected.length} purchase${selected.length === 1 ? '' : 's'} · ${fmt(selected.reduce((a, t) => a + t.amount, 0))}`}
+            </p>
+          </div>
+        </Modal>
+      )}
     </Section>
   );
 }
 
-function Importer() {
+function Importer({ exportButton, templateButton }: { exportButton: ReactNode; templateButton: ReactNode }) {
   const { data, importBatch, notify } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState('');
@@ -145,11 +156,13 @@ function Importer() {
 
   return (
     <div className="importer">
-      <div className="file-pick">
+      <div className="file-pick btn-row">
+        {exportButton}
         <input ref={fileRef} id="csv-file" type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} />
-        <label htmlFor="csv-file" className="btn">{fileName ? 'Choose a different file' : 'Choose CSV file'}</label>
-        {fileName && <span className="muted small">{fileName}</span>}
+        <label htmlFor="csv-file" className="btn">Import</label>
+        {templateButton}
       </div>
+      {fileName && <p className="muted small">Importing {fileName}</p>}
       {fileError && <p className="field-error" role="alert">{fileError}</p>}
 
       {rows && analysis && (
