@@ -42,7 +42,7 @@ function RangeControl({ value, onChange }: { value: Range; onChange: (r: Range) 
 export function CategoryChart() {
   const { model } = useStore();
   const [range, setRange] = useState<Range>(6);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [shown, setShown] = useState<string>('all');
   const months = rangeMonths(model, range);
   const cats = model.data.categories.filter((c) => !c.archived || months.some((mo) => monthSpend(model, mo, undefined, (id) => id === c.id) > 0));
   const rows = useMemo(
@@ -54,11 +54,20 @@ export function CategoryChart() {
       }),
     [model, months.join(), cats.map((c) => c.id).join()],
   );
-  const toggle = (id: string) => setHidden((h) => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  const allOn = hidden.size === 0;
+  const selected = shown === 'all' || !cats.some((c) => c.id === shown) ? 'all' : shown;
+  const visibleCats = selected === 'all' ? cats : cats.filter((c) => c.id === selected);
 
   return (
     <Section title="Category expenditure" aside={<RangeControl value={range} onChange={setRange} />}>
+      <div className="chart-filter">
+        <label htmlFor="cat-filter" className="sr-only">Category</label>
+        <select id="cat-filter" value={selected} onChange={(e) => setShown(e.target.value)}>
+          <option value="all">All</option>
+          {cats.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+      </div>
       <div className="chart" role="img" aria-label={`Monthly expenditure by category, ${fmtMonth(months[0])} to ${fmtMonth(months[months.length - 1])}`}>
         <ResponsiveContainer width="100%" height={260}>
           <LineChart data={rows} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
@@ -79,25 +88,19 @@ export function CategoryChart() {
                 ) : null
               }
             />
-            {cats.map((c) =>
-              hidden.has(c.id) ? null : (
-                <Line key={c.id} type="monotone" dataKey={c.id} name={c.name} stroke={c.color} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }} isAnimationActive={false} />
-              ),
-            )}
+            {visibleCats.map((c) => (
+              <Line key={c.id} type="monotone" dataKey={c.id} name={c.name} stroke={c.color} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }} isAnimationActive={false} />
+            ))}
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div className="chips" role="group" aria-label="Show or hide categories">
-        <button type="button" className="chip chip-all" onClick={() => setHidden(allOn ? new Set(cats.map((c) => c.id)) : new Set())}>
-          {allOn ? 'Hide all' : 'Show all'}
-        </button>
-        {cats.map((c) => (
-          <button key={c.id} type="button" className="chip" aria-pressed={!hidden.has(c.id)} onClick={() => toggle(c.id)}>
-            <Swatch color={c.color} />
-            {c.name}
-          </button>
-        ))}
-      </div>
+      {selected === 'all' && visibleCats.length > 0 && (
+        <ul className="chart-legend">
+          {visibleCats.map((c) => (
+            <li key={c.id}><Swatch color={c.color} /> {c.name}</li>
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

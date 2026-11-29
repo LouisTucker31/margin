@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, House, Pencil, Plus, Settings2, Trash2, X, type LucideIcon } from 'lucide-react';
 
 export function Section({ title, aside, children, id }: { title: string; aside?: ReactNode; children: ReactNode; id?: string }) {
   return (
@@ -114,25 +115,22 @@ export function Field({ label, children, hint, error }: { label: string; childre
   );
 }
 
-const PATHS: Record<string, string> = {
-  home: 'M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z',
-  log: 'M4 5h16v15H4zM4 9h16M9 3v4M15 3v4',
-  settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
-  close: 'M6 6l12 12M18 6 6 18',
-  left: 'M15 5l-7 7 7 7',
-  right: 'M9 5l7 7-7 7',
-  check: 'M5 12.5l4.5 4.5L19 7.5',
-  plus: 'M12 5v14M5 12h14',
-  edit: 'M4 20h4L19 9l-4-4L4 16z',
-  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+const ICONS: Record<string, LucideIcon> = {
+  home: House,
+  log: CalendarDays,
+  settings: Settings2,
+  close: X,
+  left: ChevronLeft,
+  right: ChevronRight,
+  check: Check,
+  plus: Plus,
+  edit: Pencil,
+  trash: Trash2,
 };
 
-export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={PATHS[name]} />
-    </svg>
-  );
+export function Icon({ name, size = 20 }: { name: keyof typeof ICONS; size?: number }) {
+  const C = ICONS[name];
+  return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export function Swatch({ color }: { color: string }) {

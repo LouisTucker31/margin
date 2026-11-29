@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Category, Settings } from './types';
 import { useStore } from './store';
-import { budgetFor } from './calc';
-import { fmt, parsePounds, penceToInput } from './money';
+import { parsePounds, penceToInput } from './money';
 import { Confirm, Field, Icon, Section } from './ui';
 import { ImportExport } from './ImportExport';
 
@@ -61,11 +60,17 @@ function CommitInput({
   );
 }
 
+// Blank is allowed everywhere and means "not set" (stored as 0).
 const num = (min: number, max: number, label: string) => (v: string) => {
+  if (v.trim() === '') return null;
   const n = Number(v);
-  return v.trim() === '' || !Number.isFinite(n) || n < min || n > max ? `${label} must be between ${min} and ${max}.` : null;
+  return !Number.isFinite(n) || n < min || n > max ? `${label} must be between ${min} and ${max}.` : null;
 };
-const money = (v: string) => (parsePounds(v) === null ? 'Enter an amount such as 1250.00' : null);
+const money = (v: string) => (v.trim() === '' || parsePounds(v) !== null ? null : 'Enter an amount such as 1250.00');
+const toNum = (v: string) => (v.trim() === '' ? 0 : Number(v));
+const toPence = (v: string) => (v.trim() === '' ? 0 : parsePounds(v)!);
+const showNum = (n: number) => (n ? String(n) : '');
+const showPence = (p: number) => (p ? penceToInput(p) : '');
 
 /* ---------- Income ---------- */
 
@@ -78,11 +83,11 @@ function IncomeSettings() {
   return (
     <Section title="Income">
       <div className="form-grid">
-        <CommitInput label="Annual salary" prefix="£" value={penceToInput(s.annualSalary)} validate={money} onCommit={(v) => save({ annualSalary: parsePounds(v)! })} />
-        <CommitInput label="Salary deduction" suffix="%" value={String(s.deductionPct)} validate={num(0, 99, 'Deduction')} onCommit={(v) => save({ deductionPct: Number(v) })} />
-        <CommitInput label="Working weeks per year" value={String(s.weeksPerYear)} validate={num(1, 53, 'Weeks')} onCommit={(v) => save({ weeksPerYear: Number(v) })} />
-        <CommitInput label="Working days per week" value={String(s.daysPerWeek)} validate={num(1, 7, 'Days')} onCommit={(v) => save({ daysPerWeek: Number(v) })} />
-        <CommitInput label="Working hours per day" value={String(s.hoursPerDay)} validate={num(0.5, 24, 'Hours')} onCommit={(v) => save({ hoursPerDay: Number(v) })} />
+        <CommitInput label="Annual salary" prefix="£" value={showPence(s.annualSalary)} validate={money} onCommit={(v) => save({ annualSalary: toPence(v) })} />
+        <CommitInput label="Salary deduction" suffix="%" value={showNum(s.deductionPct)} validate={num(0, 99, 'Deduction')} onCommit={(v) => save({ deductionPct: toNum(v) })} />
+        <CommitInput label="Working weeks per year" value={showNum(s.weeksPerYear)} validate={num(1, 53, 'Weeks')} onCommit={(v) => save({ weeksPerYear: toNum(v) })} />
+        <CommitInput label="Working days per week" value={showNum(s.daysPerWeek)} validate={num(1, 7, 'Days')} onCommit={(v) => save({ daysPerWeek: toNum(v) })} />
+        <CommitInput label="Working hours per day" value={showNum(s.hoursPerDay)} validate={num(0.5, 24, 'Hours')} onCommit={(v) => save({ hoursPerDay: toNum(v) })} />
       </div>
     </Section>
   );
@@ -91,37 +96,18 @@ function IncomeSettings() {
 /* ---------- Budget ---------- */
 
 function BudgetSettings() {
-  const { data, model, setIncome, setDefaultBudget, notify } = useStore();
-  const s = data.settings;
-  const defaultBudget = budgetFor({ ...model, data: { ...data, overrides: {} } }, model.currentMonth);
-
+  const { data, setIncome, notify } = useStore();
   return (
     <Section title="Budget">
       <div className="form-grid">
         <CommitInput
           label="Monthly disposable income"
           prefix="£"
-          value={penceToInput(s.monthlyIncome)}
+          value={showPence(data.settings.monthlyIncome)}
           validate={money}
-          onCommit={async (v) => (await setIncome(parsePounds(v)!)) && notify('Disposable income saved')}
+          hint="Used as your monthly budget."
+          onCommit={async (v) => (await setIncome(toPence(v))) && notify('Disposable income saved')}
         />
-        <div className="field">
-          <label className="check">
-            <input type="checkbox" checked={s.budgetMatchesIncome} onChange={async (e) => { if (await setDefaultBudget(defaultBudget, e.target.checked)) notify('Budget saved'); }} />
-            Budget matches disposable income
-          </label>
-          {s.budgetMatchesIncome ? (
-            <p className="field-hint">Monthly budget: {fmt(s.monthlyIncome)}</p>
-          ) : (
-            <CommitInput
-              label="Monthly budget"
-              prefix="£"
-              value={penceToInput(defaultBudget)}
-              validate={money}
-              onCommit={async (v) => (await setDefaultBudget(parsePounds(v)!, false)) && notify('Budget saved')}
-            />
-          )}
-        </div>
       </div>
     </Section>
   );
@@ -150,10 +136,11 @@ function CategorySettings() {
     <Section title="Spending categories">
       <div className="inline-form">
         <Field label="New category" error={err}>
-          {(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="e.g. Gifts" />}
+          {(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()}  />}
         </Field>
         <button type="button" className="btn" onClick={add}><Icon name="plus" size={18} /> Add</button>
       </div>
+      {active.length === 0 && <p className="empty">No categories yet. Add one to start logging purchases.</p>}
       <ul className="cat-list">
         {active.map((c) => (
           <li key={c.id} className="cat-row">

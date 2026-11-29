@@ -51,6 +51,9 @@ export function HomePage() {
               </dd>
             </div>
           </dl>
+          {valid && !wt && (
+            <p className="calc-hint">Add your income in <a href="#/settings">Settings</a> to see working time.</p>
+          )}
           <button type="button" className="btn btn-primary btn-block" onClick={() => setLogging(true)}>
             Log purchase
           </button>

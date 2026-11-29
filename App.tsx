@@ -5,6 +5,7 @@ import { SpendingLogPage } from './SpendingLogPage';
 import { SettingsPage } from './SettingsPage';
 import { Icon } from './ui';
 import { fmtDateLong } from './dates';
+import iconUrl from './icon.svg';
 
 type Route = 'home' | 'log' | 'settings';
 const ROUTES: { id: Route; label: string; hash: string }[] = [
@@ -49,7 +50,7 @@ export function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true" />
+            <img className="brand-mark" src={iconUrl} alt="" width={24} height={24} />
             <span className="brand-name">Margin</span>
           </div>
           <nav className="nav-top" aria-label="Main">{nav}</nav>

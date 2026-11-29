@@ -32,16 +32,13 @@ export function SpendingLogPage() {
         <button type="button" className="icon-btn" onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month">
           <Icon name="right" />
         </button>
-        {month !== model.currentMonth && (
-          <button type="button" className="btn btn-small" onClick={() => setMonth(model.currentMonth)}>This month</button>
-        )}
       </div>
-
-      <Overview month={month} />
 
       <Section title="Calendar">
         <MonthCalendar month={month} />
       </Section>
+
+      <Overview month={month} />
 
       <Breakdown month={month} />
       <Insights month={month} />

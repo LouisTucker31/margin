@@ -206,7 +206,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const next: Settings = {
           ...s,
           monthlyIncome: pence,
-          budgetHistory: s.budgetMatchesIncome ? upsertHistory(s, monthOf(today), pence) : s.budgetHistory,
+          budgetMatchesIncome: true,
+          budgetHistory: upsertHistory(s, monthOf(today), pence), // the monthly budget is the disposable income
         };
         return run(() => db.putSettings(next), (d) => ({ ...d, settings: next }));
       },

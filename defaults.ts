@@ -16,37 +16,26 @@ export const CATEGORY_PALETTE = [
   '#ec4647', '#0f5e9c', '#8c5a2b', '#a3195b', '#0e7c86', '#b08900', '#8a8f98',
 ];
 
-const DEFAULT_CATEGORY_NAMES = [
-  'Groceries', 'Coffee', 'Eating Out', 'Takeaways', 'Fuel', 'Transport', 'Shopping',
-  'Clothing', 'Health & Fitness', 'Entertainment', 'House & DIY', 'Subscriptions', 'Holidays & Travel', 'Other',
-];
-
 export function uid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** New installs start with no categories; the user adds their own. */
 export function defaultCategories(): Category[] {
-  return DEFAULT_CATEGORY_NAMES.map((name, i) => ({
-    id: uid(),
-    name,
-    color: CATEGORY_PALETTE[i % CATEGORY_PALETTE.length],
-    archived: false,
-    excludeFromNoSpend: false,
-    excludeFromBudget: false,
-    order: i,
-  }));
+  return [];
 }
 
-export const DEFAULT_MONTHLY_INCOME = 50000; // £500.00 – editable in Settings
+export const DEFAULT_MONTHLY_INCOME = 0; // blank until set in Settings
 
 export function defaultSettings(today: string): Settings {
   return {
-    annualSalary: 5000000,
-    deductionPct: 20,
-    weeksPerYear: 52,
-    daysPerWeek: 5,
-    hoursPerDay: 7.5,
+    // Income fields start blank (0 = not set) and are filled in by the user in Settings.
+    annualSalary: 0,
+    deductionPct: 0,
+    weeksPerYear: 0,
+    daysPerWeek: 0,
+    hoursPerDay: 0,
     monthlyIncome: DEFAULT_MONTHLY_INCOME,
     budgetMatchesIncome: true,
     budgetHistory: [{ from: monthOf(today), amount: DEFAULT_MONTHLY_INCOME }],
