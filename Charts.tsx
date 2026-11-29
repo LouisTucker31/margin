@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis,
 } from 'recharts';
 import { useStore } from './store';
 import { budgetFor, countsForBudget, hasTracking, monthSpend, noSpendStats, rangeMonths, type Range } from './calc';
 import { fmtMonth, fmtMonthShort } from './dates';
-import { fmt } from './money';
-import { Section, Segmented, Swatch } from './ui';
+import { Section, Segmented } from './ui';
 
 const RANGES: { value: Range; label: string }[] = [
   { value: 3, label: '3M' },
@@ -18,22 +17,6 @@ const RANGES: { value: Range; label: string }[] = [
 const AXIS = { stroke: 'rgba(60,60,67,0.6)', fontSize: 11, tickLine: false, axisLine: false } as const;
 const GRID = <CartesianGrid stroke="rgba(60,60,67,0.12)" strokeDasharray="2 4" vertical={false} />;
 const poundsTick = (v: number) => `£${v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : v}`;
-
-interface TipRow { name: string; value: string; color?: string }
-function Tip({ title, rows }: { title: string; rows: TipRow[] }) {
-  return (
-    <div className="chart-tip">
-      <div className="chart-tip-title">{title}</div>
-      {rows.map((r) => (
-        <div key={r.name} className="chart-tip-row">
-          {r.color && <Swatch color={r.color} />}
-          <span>{r.name}</span>
-          <strong>{r.value}</strong>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function RangeControl({ value, onChange }: { value: Range; onChange: (r: Range) => void }) {
   return <Segmented label="Time range" value={value} options={RANGES} onChange={onChange} full />;
@@ -60,6 +43,18 @@ export function CategoryChart() {
   return (
     <Section title="By category" icon="line">
       <RangeControl value={range} onChange={setRange} />
+      <div className="chart" role="img" aria-label={`Monthly expenditure by category, ${fmtMonth(months[0])} to ${fmtMonth(months[months.length - 1])}`}>
+        <ResponsiveContainer width="100%" height={260}>
+          <LineChart data={rows} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+            {GRID}
+            <XAxis dataKey="month" tickFormatter={fmtMonthShort} {...AXIS} minTickGap={8} />
+            <YAxis tickFormatter={poundsTick} {...AXIS} width={48} />
+            {visibleCats.map((c) => (
+              <Line key={c.id} type="monotone" dataKey={c.id} name={c.name} stroke={c.color} strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
       <div className="chart-filter">
         <label htmlFor="cat-filter" className="sr-only">Category</label>
         <select id="cat-filter" value={selected} onChange={(e) => setShown(e.target.value)}>
@@ -69,39 +64,6 @@ export function CategoryChart() {
           ))}
         </select>
       </div>
-      <div className="chart" role="img" aria-label={`Monthly expenditure by category, ${fmtMonth(months[0])} to ${fmtMonth(months[months.length - 1])}`}>
-        <ResponsiveContainer width="100%" height={260}>
-          <LineChart data={rows} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
-            {GRID}
-            <XAxis dataKey="month" tickFormatter={fmtMonthShort} {...AXIS} minTickGap={8} />
-            <YAxis tickFormatter={poundsTick} {...AXIS} width={48} />
-            <Tooltip
-              cursor={{ stroke: '#c9cbcf' }}
-              content={({ active, payload, label }) =>
-                active && payload?.length ? (
-                  <Tip
-                    title={fmtMonth(String(label))}
-                    rows={[...payload]
-                      .sort((a, b) => Number(b.value) - Number(a.value))
-                      .filter((p) => Number(p.value) > 0)
-                      .map((p) => ({ name: String(p.name), value: fmt(Math.round(Number(p.value) * 100)), color: String(p.color) }))}
-                  />
-                ) : null
-              }
-            />
-            {visibleCats.map((c) => (
-              <Line key={c.id} type="monotone" dataKey={c.id} name={c.name} stroke={c.color} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff' }} isAnimationActive={false} />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      {selected === 'all' && visibleCats.length > 0 && (
-        <ul className="chart-legend">
-          {visibleCats.map((c) => (
-            <li key={c.id}><Swatch color={c.color} /> {c.name}</li>
-          ))}
-        </ul>
-      )}
     </Section>
   );
 }
@@ -125,24 +87,6 @@ export function TotalChart() {
             {GRID}
             <XAxis dataKey="month" tickFormatter={fmtMonthShort} {...AXIS} minTickGap={8} />
             <YAxis tickFormatter={poundsTick} {...AXIS} width={48} />
-            <Tooltip
-              cursor={{ fill: 'rgba(20,22,26,0.04)' }}
-              content={({ active, payload, label }) => {
-                if (!active || !payload?.length) return null;
-                const r = payload[0].payload as (typeof rows)[number];
-                const diff = Math.round((r.budget - r.spend) * 100);
-                return (
-                  <Tip
-                    title={fmtMonth(String(label))}
-                    rows={[
-                      { name: 'Spent', value: fmt(Math.round(r.spend * 100)), color: 'var(--accent)' },
-                      { name: 'Budget', value: fmt(Math.round(r.budget * 100)) },
-                      { name: diff >= 0 ? 'Under budget' : 'Over budget', value: fmt(Math.abs(diff)) },
-                    ]}
-                  />
-                );
-              }}
-            />
             <Bar dataKey="spend" name="Spent" fill="var(--accent)" radius={[6, 6, 6, 6]} isAnimationActive={false} maxBarSize={36} />
             <Line type="stepAfter" dataKey="budget" name="Budget" stroke="#14161a" strokeDasharray="4 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
           </ComposedChart>
@@ -184,27 +128,6 @@ export function NoSpendChart() {
             {GRID}
             <XAxis dataKey="month" tickFormatter={fmtMonthShort} {...AXIS} minTickGap={8} />
             <YAxis allowDecimals={false} {...AXIS} width={40} domain={[0, (max: number) => Math.max(5, Math.ceil(max + 1))]} />
-            <Tooltip
-              cursor={{ fill: 'rgba(20,22,26,0.04)' }}
-              content={({ active, payload, label }) => {
-                if (!active || !payload?.length) return null;
-                const r = payload[0].payload as (typeof rows)[number];
-                return (
-                  <Tip
-                    title={fmtMonth(String(label))}
-                    rows={
-                      r.days === null
-                        ? [{ name: 'Not tracked', value: '—' }]
-                        : [
-                            { name: 'No-spend days', value: String(r.days), color: 'var(--good)' },
-                            { name: 'Tracked days', value: String(r.tracked) },
-                            ...(r.trend !== null ? [{ name: '3-month average', value: r.trend.toFixed(1) }] : []),
-                          ]
-                    }
-                  />
-                );
-              }}
-            />
             <Bar dataKey="days" name="No-spend days" fill="var(--good)" radius={[6, 6, 6, 6]} isAnimationActive={false} maxBarSize={36} />
             <Line type="monotone" dataKey="trend" name="3-month average" stroke="#14161a" strokeWidth={1.5} dot={false} connectNulls isAnimationActive={false} />
             {best > 0 && <ReferenceLine y={best} stroke="#14161a" strokeDasharray="2 4" ifOverflow="extendDomain" />}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Transaction } from './types';
 import { useStore } from './store';
-import { budgetStats, categoryBreakdown, comparisonDay, fmtWorkingTime, monthNoSpend, monthSpend, workingTime } from './calc';
+import { budgetStats, categoryBreakdown, comparisonDay, monthNoSpend, monthSpend } from './calc';
 import { monthInsights } from './insights';
 import { addMonths, fmtDate, fmtMonth, fmtMonthName, parts } from './dates';
 import { fmt, pct } from './money';
@@ -77,7 +77,6 @@ function Overview({ month }: { month: string }) {
         />
         <KV label="Budget used" value={b.budgetSpentPct === null ? 'No budget' : pct(b.budgetSpentPct)} tone={b.budgetSpentPct !== null && b.budgetSpentPct > 100 ? 'bad' : undefined} />
         <KV label="Average daily spend" value={b.avgDaily === null ? '—' : fmt(Math.round(b.avgDaily))} />
-        <KV label="Working time" value={b.spentAll > 0 ? fmtWorkingTime(workingTime(b.spentAll, model.data.settings), model.data.settings) : '—'} />
         <KV
           label={upto ? 'Vs last month' : `Vs ${fmtMonthName(prev)}`}
           value={
