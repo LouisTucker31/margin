@@ -69,7 +69,7 @@ export function App() {
         <div className="topbar-inner">
           <div className="brand">
             <img className="brand-mark" src={iconUrl} alt="" width={24} height={24} />
-            <span className="brand-name">Margin</span>
+            <span className="brand-name">{route === 'home' ? 'Margin' : ROUTES.find((r) => r.id === route)!.label}</span>
           </div>
           <nav className="nav-top" aria-label="Main">{nav}</nav>
           <span className="today">{fmtDateLong(today)}</span>
