@@ -7,8 +7,9 @@
 :root {
   /* Surfaces */
   --bg: #ffffff;
-  --card: #f2f2f7;
-  --raised: #ffffff;
+  --card: #ffffff;
+  --raised: #f4f4f7;
+  --card-edge: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
   --fill: rgba(120, 120, 128, 0.16);
   --fill-2: rgba(120, 120, 128, 0.1);
   --sep: rgba(60, 60, 67, 0.18);
@@ -154,7 +155,7 @@ body.keyboard-open .toasts { bottom: 12px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
 
 /* ---------- Widget cards ---------- */
-.card { background: var(--card); border-radius: 22px; padding: 16px; margin: 0 0 16px; }
+.card { background: var(--card); border-radius: 22px; padding: 16px; margin: 0 0 16px; box-shadow: var(--card-edge); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; min-height: 22px; }
 .card-title { margin: 0; display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--tint); }
 .card-aside { font-size: 14px; color: var(--ink-3); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -371,7 +372,7 @@ body.keyboard-open .toasts { bottom: 12px; }
 /* ---------- Inset grouped lists (Settings) ---------- */
 .group { margin: 0 0 26px; }
 .group-header { margin: 0 0 7px; padding: 0 16px; font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.01em; color: var(--ink-3); }
-.group-body { background: var(--card); border-radius: 18px; overflow: hidden; }
+.group-body { background: var(--card); border-radius: 18px; overflow: hidden; box-shadow: var(--card-edge); }
 .group-header + .group-body { margin-top: 0; }
 .group-footer { padding: 7px 16px 0; font-size: 13px; line-height: 1.4; color: var(--ink-3); }
 .group-error { padding: 0 16px; margin: -16px 0 18px; }
