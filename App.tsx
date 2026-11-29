@@ -29,6 +29,24 @@ export function App() {
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
+  // iOS moves fixed elements above the on-screen keyboard. Hide the bottom nav while typing
+  // so it stays at the bottom of the screen and never floats over the form.
+  useEffect(() => {
+    const typing = (el: EventTarget | null) =>
+      el instanceof HTMLElement &&
+      (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' ||
+        (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'color', 'button', 'submit'].includes((el as HTMLInputElement).type)));
+    const onIn = (e: FocusEvent) => typing(e.target) && document.body.classList.add('keyboard-open');
+    const onOut = () =>
+      setTimeout(() => !typing(document.activeElement) && document.body.classList.remove('keyboard-open'), 50);
+    document.addEventListener('focusin', onIn);
+    document.addEventListener('focusout', onOut);
+    return () => {
+      document.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusout', onOut);
+    };
+  }, []);
+
   useEffect(() => {
     document.title = `${ROUTES.find((r) => r.id === route)!.label} · Margin`;
   }, [route]);

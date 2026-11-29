@@ -85,7 +85,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const notify = useCallback((text: string, kind: 'ok' | 'error' = 'ok') => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { id, text, kind }]);
+    setToasts([{ id, text, kind }]); // one quiet message at a time
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 2600);
   }, []);
 

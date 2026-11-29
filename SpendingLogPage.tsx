@@ -42,9 +42,13 @@ export function SpendingLogPage() {
 
       <Breakdown month={month} />
       <Insights month={month} />
-      <CategoryChart />
-      <TotalChart />
-      <NoSpendChart />
+      {model.data.transactions.length > 0 && (
+        <>
+          <CategoryChart />
+          <TotalChart />
+          <NoSpendChart />
+        </>
+      )}
     </div>
   );
 }
